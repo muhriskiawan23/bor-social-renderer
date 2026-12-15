@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: bor-social-renderer
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: SOCIAL_RENDERER_TOKEN
+        sync: false
+      - key: SOCIAL_RENDER_TRIGGER_TOKEN
+        sync: false
