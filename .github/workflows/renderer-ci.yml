@@ -21,7 +21,7 @@ jobs:
         run: docker build --tag bor-renderer-ci .
       - name: Test offline render without secrets or network
         run: |
-          docker run --rm --network none --entrypoint python bor-renderer-ci -m py_compile runner.py render_campaign.py web_runner.py
+          docker run --rm --network none --entrypoint python bor-renderer-ci -c "from pathlib import Path; [compile(Path(p).read_text(), p, 'exec') for p in ('runner.py','render_campaign.py','web_runner.py')]; print('Syntax PASS')"
           docker run --rm --network none --entrypoint python bor-renderer-ci -c "import runner; runner.verify_brand_assets(); print('Brand checksum PASS')"
           docker run --rm --network none --entrypoint python bor-renderer-ci -c "import runner,json,tempfile; from pathlib import Path; c={'topic':'Guest Mode BOR AI','hook':'Mau mencoba BOR AI?','publish':False,'source_status':'snapshot_current','script':[{'scene':i+1,'duration_seconds':5,'narration':x} for i,x in enumerate(['Buka BOR AI dari browser.','Pilih Guest Mode untuk percakapan sementara.','Periksa informasi penting sebelum digunakan.'])]}; d=tempfile.TemporaryDirectory(); print(json.dumps(runner.render(c,Path(d.name)/'test.mp4'))); d.cleanup()"
       - name: Verify HTTP trigger is disabled without credentials
