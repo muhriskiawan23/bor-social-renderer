@@ -1,0 +1,32 @@
+name: Renderer CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: renderer-ci
+  cancel-in-progress: true
+jobs:
+  offline-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build isolated renderer
+        run: docker build --tag bor-renderer-ci .
+      - name: Test offline render without secrets or network
+        run: |
+          docker run --rm --network none --entrypoint python bor-renderer-ci -m py_compile runner.py render_campaign.py web_runner.py
+          docker run --rm --network none --entrypoint python bor-renderer-ci -c "import runner; runner.verify_brand_assets(); print('Brand checksum PASS')"
+          docker run --rm --network none --entrypoint python bor-renderer-ci -c "import runner,json,tempfile; from pathlib import Path; c={'topic':'Guest Mode BOR AI','hook':'Mau mencoba BOR AI?','publish':False,'source_status':'snapshot_current','script':[{'scene':i+1,'duration_seconds':5,'narration':x} for i,x in enumerate(['Buka BOR AI dari browser.','Pilih Guest Mode untuk percakapan sementara.','Periksa informasi penting sebelum digunakan.'])]}; d=tempfile.TemporaryDirectory(); print(json.dumps(runner.render(c,Path(d.name)/'test.mp4'))); d.cleanup()"
+      - name: Verify HTTP trigger is disabled without credentials
+        run: |
+          docker run -d --name bor-renderer-test -p 127.0.0.1:10000:10000 bor-renderer-ci
+          trap 'docker rm -f bor-renderer-test >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 15); do curl --fail --silent http://127.0.0.1:10000/health && break; sleep 1; done
+          test "$(curl --silent -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10000/run)" = "503"
